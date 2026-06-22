@@ -1,0 +1,51 @@
+﻿# Virtual environments
+.venv/
+venv/
+test_venv/
+env/
+.env.example/
+
+# Python cache & bytecode
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Environment variables / secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+backend/logs/
+
+# Data / generated content (large files)
+data/faiss_indexes/
+*.faiss
+*.pkl
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# Coverage / test artifacts
+.coverage
+htmlcov/
+
+# OS-specific junk files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor/IDE folders (optional — remove if you want to share VS Code settings)
+.vscode/
+.idea/
+
+# Node (only relevant if frontend/ ever uses npm)
+node_modules/
+
+# Build artifacts (just in case)
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,550 @@
+"""
+Chat Request Handler - HTTP Endpoint Layer with Caching Optimization
+=====================================================================
+
+Handles Flask HTTP requests for RAG chat operations.
+Acts as a gateway between HTTP API and RAG pipeline.
+
+Request Flow:
+```
+HTTP POST /ask
+    ↓
+1. Authentication check (session.user_id)
+2. Input validation (video_url, mode, question)
+3. Mode normalization (handle aliases)
+4. Delegate to rag_controller_v2 functions
+5. Save chat history to MongoDB
+6. Return JSON response
+```
+
+Supported Endpoints:
+- ask_question: Main chat/query endpoint
+- get_video_cache_stats: Get cache statistics
+- clear_video_cache: Invalidate cache for video
+
+Error Handling:
+- 401 Unauthorized: No session/user
+- 400 Bad Request: Invalid inputs
+- 400 Disabled Transcripts: Video transcripts disabled
+- 500 Server Error: Processing failure
+
+Cache Strategy:
+Leverages VideoCacheService three-layer caching automatically:
+- Layer 1: Query cache (exact match) → <100ms
+- Layer 2: Embedding cache (semantic search) → 2-3s
+- Layer 3: Full processing → 20-30s
+"""
+
+import logging
+from flask import request, jsonify, session
+from backend.controllers.rag_controller_v2 import (
+    chat_with_video,
+    generate_summary,
+    generate_quiz,
+    generate_key_points,
+    process_video,
+    process_video_async,
+    get_cache_service,
+)
+from backend.models.chat_model import save_chat
+
+# Configure module logger
+logger = logging.getLogger(__name__)
+
+
+def ask_question(payload):
+    """
+    Handle chat/query requests with intelligent caching optimization.
+
+    Main HTTP endpoint for all RAG operations.
+    Validates inputs, routes to appropriate handler, saves history.
+
+    Request Pipeline:
+    1️⃣ Authentication: Verify user session
+    2️⃣ Input validation: Check video_url, mode, question
+    3️⃣ Mode normalization: Handle aliases (quiz → quiz, timestamps → important_timestamps)
+    4️⃣ Video processing: Extract transcript & embeddings (cached if available)
+    5️⃣ Route request: Delegate to generate_* or chat_with_video
+    6️⃣ Save history: Log chat to MongoDB
+    7️⃣ Return response: JSON with answer and metadata
+
+    Payload Format:
+    {
+        "video_url": "https://youtube.com/watch?v=abc123",
+        "question": "What is the main topic?",
+        "mode": "ask" | "summarize" | "key_points" | "quiz" | "important_timestamps"
+    }
+
+    Query String Example:
+    POST /ask?video_url=...&question=...&mode=ask
+
+    Mode Support:
+    - "ask": Answer questions (default, requires question)
+             Uses semantic similarity search over embeddings
+    - "summarize": Generate concise summary (no question needed)
+             Synthesizes full transcript without search
+    - "key_points": Extract main ideas (no question needed)
+             Lists key takeaways as bullet points
+    - "quiz": Create multiple-choice questions (no question needed)
+             Generates 5 MCQs with answer key
+    - "important_timestamps": Extract key moments (no question needed)
+             Lists timestamps of important segments
+
+    Mode Aliases (normalized automatically):
+    - "quiz_generation" → "quiz"
+    - "generate_quiz" → "quiz"
+    - "timestamp" → "important_timestamps"
+    - "timestamps" → "important_timestamps"
+    - "important_timestamp" → "important_timestamps"
+
+    Returns:
+        Tuple of (response_dict, status_code):
+        
+        Success (200):
+        {
+            "success": True,
+            "data": {
+                "answer": "LLM response text...",
+                "video_id": "abc123xyz",
+                "mode": "ask"
+            }
+        }
+        
+        Validation Error (400):
+        {
+            "success": False,
+            "message": "Video URL is required"
+        }
+        
+        Authentication Error (401):
+        {
+            "success": False,
+            "message": "Unauthorized"
+        }
+        
+        Server Error (500):
+        {
+            "success": False,
+            "message": "Error details..."
+        }
+
+    Error Cases:
+    - 401: No session/user found
+    - 400: Missing or invalid video_url
+    - 400: Invalid mode
+    - 400: Question required for "ask" mode
+    - 400: Transcripts disabled on video
+    - 500: RAG processing failure
+
+    Side Effects:
+    - Calls VideoCacheService (orchestrates caching)
+    - Invokes Ollama LLM (if needed)
+    - Saves chat to MongoDB history
+    - Logs at info level for tracking
+
+    Performance (Typical):
+    - Query cache hit: ~150ms (HTTP overhead + DB round-trip)
+    - Embedding cache hit: ~2.5s (semantic search)
+    - First query: ~25-35s (full processing + LLM)
+    - Subsequent queries: <200ms
+
+    Example Request:
+    POST /ask
+    Content-Type: application/json
+    
+    {
+        "video_url": "https://youtube.com/watch?v=dQw4w9WgXcQ",
+        "question": "Who performed this song?",
+        "mode": "ask"
+    }
+
+    Example Response (Success):
+    {
+        "success": true,
+        "data": {
+            "answer": "This is Rick Astley's 'Never Gonna Give You Up'...",
+            "video_id": "dQw4w9WgXcQ",
+            "mode": "ask"
+        }
+    }
+
+    Example Response (Error):
+    {
+        "success": false,
+        "message": "This video has transcripts disabled. Please try a different video."
+    }
+    """
+    user_id = session.get("user_id")
+    if not user_id:
+        logger.warning(f"Unauthorized request (no user_id in session)")
+        return {"success": False, "message": "Unauthorized"}, 401
+
+    logger.info(f"ask_question request | user_id={user_id}")
+
+    # ========== 1. Extract and validate inputs ==========
+    video_url = (payload.get("video_url") or "").strip()
+    question = (payload.get("question") or "").strip()
+    raw_mode = (payload.get("mode") or "ask").strip().lower().replace("-", "_").replace(" ", "_")
+
+    logger.debug(f"Raw inputs | url_len={len(video_url)} | mode={raw_mode}")
+
+    # ========== 2. Mode normalization with aliases ==========
+    mode_aliases = {
+        "quiz_generation": "quiz",
+        "generate_quiz": "quiz",
+        "timestamp": "important_timestamps",
+        "timestamps": "important_timestamps",
+        "important_timestamp": "important_timestamps",
+        "important_time_stamps": "important_timestamps",
+    }
+    mode = mode_aliases.get(raw_mode, raw_mode)
+    allowed_modes = {"ask", "summarize", "key_points", "quiz", "important_timestamps"}
+
+    logger.debug(f"Mode normalized | raw={raw_mode} | final={mode}")
+
+    # ========== 3. Validate inputs ==========
+    if not video_url:
+        logger.warning(f"Missing required parameter: video_url")
+        return {"success": False, "message": "Video URL is required"}, 400
+
+    if mode not in allowed_modes:
+        logger.warning(f"Invalid mode: {mode}")
+        return {"success": False, "message": f"Invalid mode: {mode}"}, 400
+
+    if mode == "ask" and not question:
+        logger.warning(f"Question required for 'ask' mode but not provided")
+        return {"success": False, "message": "Question is required for 'ask' mode"}, 400
+
+    logger.info(f"Input validation passed | mode={mode}")
+
+    try:
+        # ========== 4. Pre-check cache and optionally start background processing ==========
+        logger.debug(f"Checking cache for video (fast): {video_url[:50]}...")
+        service = get_cache_service()
+        video_id = service.get_video_id(video_url)
+
+        stats = service.get_video_stats(video_id)
+        # If not cached, start background processing and ask client to poll progress
+        if not stats.get("cached"):
+            logger.info(f"Embeddings not cached for {video_id}; starting background preprocess")
+            try:
+                if not service.reserve_processing(video_id, video_url, user_id):
+                    return {"success": False, "message": "Processing already in progress", "data": {"video_id": video_id, "status": "processing"}}, 202
+                result = process_video_async(video_url, user_id)
+                return {"success": False, "message": "Processing started", "data": result}, 202
+            except Exception as e:
+                logger.error(f"Failed to start background processing: {e}", exc_info=True)
+                return {"success": False, "message": str(e)}, 500
+
+        # Cached: proceed using existing embeddings
+        logger.info(f"Using cached embeddings for {video_id}")
+        vprocess = {"success": True, "video_id": video_id, "chunks_count": stats.get("chunk_count", 0)}
+
+        # ========== 5. Route to appropriate handler ==========
+        logger.debug(f"Routing to handler | mode={mode}")
+        if mode == "summarize":
+            logger.debug(f"Calling generate_summary")
+            answer = generate_summary(video_url, user_id)
+        elif mode == "key_points":
+            logger.debug(f"Calling generate_key_points")
+            answer = generate_key_points(video_url, user_id)
+        elif mode == "quiz":
+            logger.debug(f"Calling generate_quiz")
+            answer = generate_quiz(video_url, user_id)
+        elif mode == "important_timestamps":
+            logger.debug(f"Calling chat_with_video for timestamps")
+            answer = chat_with_video(
+                video_url,
+                "Extract important moments from the transcript with timestamps",
+                user_id,
+                mode="important_timestamps",
+            )["answer"]
+        else:  # mode == "ask"
+            logger.debug(f"Calling chat_with_video for ask mode")
+            result = chat_with_video(video_url, question, user_id, mode="ask")
+            answer = result["answer"]
+
+            # Log cache hit info
+            if result.get("from_cache"):
+                cache_type = result.get("cache_type")
+                logger.info(f"✓ Cache HIT | cache_type={cache_type}")
+
+        logger.debug(f"Generated answer | length={len(answer)}")
+
+        # ========== 6. Save chat to history ==========
+        logger.debug(f"Saving chat to history")
+        save_chat(user_id, video_url, video_id, question, answer, mode)
+
+        # ========== 7. Return success response ==========
+        logger.info(f"✓ Request completed successfully | mode={mode}")
+        return {
+            "success": True,
+            "data": {
+                "answer": answer,
+                "video_id": video_id,
+                "mode": mode,
+            },
+        }, 200
+
+    except Exception as e:
+        error_msg = str(e)
+        logger.error(f"✗ Request failed: {error_msg}", exc_info=True)
+        
+        # ========== 8. Handle specific error cases ==========
+        if "Transcripts are disabled" in error_msg or "Transcripts disabled" in error_msg:
+            logger.warning(f"Video has disabled transcripts")
+            return {
+                "success": False,
+                "message": "This video has transcripts disabled. Please try a different video.",
+            }, 400
+        
+        return {
+            "success": False,
+            "message": error_msg,
+        }, 500
+
+
+def get_video_cache_stats(payload):
+    """
+    Get cache statistics for a video.
+
+    Returns detailed information about the caching state of a video:
+    - Whether video is cached
+    - Number of chunks (from processed transcript)
+    - Embedding model used
+    - Cache creation timestamp
+    - Pre-generated content (summary, quiz, key_points)
+    - Query cache entries (recent questions)
+
+    Payload Format:
+    {
+        "video_url": "https://youtube.com/watch?v=..."
+    }
+
+    Returns:
+        Tuple of (response_dict, status_code):
+        
+        Success (200):
+        {
+            "success": True,
+            "data": {
+                "video_id": "abc123",
+                "cache_stats": {
+                    "video_cached": True,
+                    "chunk_count": 15,
+                    "embedding_model": "nomic-embed-text",
+                    "embedding_dimensions": 768,
+                    "created_at": "2024-01-15T10:30:00",
+                    "generated_content": {
+                        "summary": true,
+                        "quiz": true,
+                        "key_points": false
+                    },
+                    "query_cache_hits": 3,
+                    ...
+                }
+            }
+        }
+
+    Authentication:
+        Required: user_id from session
+
+    Error Cases:
+        401: No session/user found
+        400: Missing video_url
+        500: Service failure
+
+    Use Cases:
+    - Dashboard stats: Show user what's cached
+    - Cache management: Decide whether to clear old caches
+    - Performance monitoring: Track cache hit rates
+    - Debugging: Verify cache state
+    """
+    user_id = session.get("user_id")
+    if not user_id:
+        logger.warning(f"Unauthorized stats request (no user_id)")
+        return {"success": False, "message": "Unauthorized"}, 401
+
+    video_url = (payload.get("video_url") or "").strip()
+    if not video_url:
+        logger.warning(f"Missing video_url in stats request")
+        return {"success": False, "message": "Video URL is required"}, 400
+
+    logger.info(f"Cache stats request | user_id={user_id} | url_len={len(video_url)}")
+
+    try:
+        service = get_cache_service()
+        video_id = service.get_video_id(video_url)
+        logger.debug(f"Getting cache stats for {video_id}")
+        
+        stats = service.get_video_stats(video_id)
+        logger.info(f"✓ Cache stats retrieved | video_id={video_id}")
+
+        return {
+            "success": True,
+            "data": {
+                "video_id": video_id,
+                "cache_stats": stats,
+            },
+        }, 200
+    except Exception as e:
+        logger.error(f"✗ Failed to get cache stats: {e}", exc_info=True)
+        return {
+            "success": False,
+            "message": str(e),
+        }, 500
+
+
+def get_video_progress(payload):
+    """Return the current processing progress for a video (read-only)."""
+    user_id = session.get("user_id")
+    if not user_id:
+        logger.warning(f"Unauthorized progress request (no user_id)")
+        return {"success": False, "message": "Unauthorized"}, 401
+
+    video_url = (payload.get("video_url") or "").strip()
+    if not video_url:
+        return {"success": False, "message": "Video URL is required"}, 400
+
+    try:
+        service = get_cache_service()
+        video_id = service.get_video_id(video_url)
+        progress = service.read_progress(video_id)
+        if not progress:
+            stats = service.get_video_stats(video_id)
+            if stats.get("cached"):
+                progress = {"percent": 100, "step": "ready", "details": {"status": "cached"}}
+            else:
+                progress = {"percent": 0, "step": stats.get("processing_status", "pending") or "pending"}
+        return {"success": True, "data": {"video_id": video_id, "progress": progress}}, 200
+    except Exception as e:
+        logger.error(f"Failed to read progress: {e}", exc_info=True)
+        return {"success": False, "message": str(e)}, 500
+
+
+def preprocess_video(payload):
+    """
+    Start background preprocessing for a video (non-blocking).
+
+    Payload: { "video_url": "https://..." }
+    """
+    user_id = session.get("user_id")
+    if not user_id:
+        logger.warning("Unauthorized preprocess request (no user_id)")
+        return {"success": False, "message": "Unauthorized"}, 401
+
+    video_url = (payload.get("video_url") or "").strip()
+    if not video_url:
+        logger.warning("Missing video_url in preprocess request")
+        return {"success": False, "message": "Video URL is required"}, 400
+
+    try:
+        logger.info(f"Starting background preprocess | user_id={user_id}")
+        service = get_cache_service()
+        video_id = service.get_video_id(video_url)
+        if not service.reserve_processing(video_id, video_url, user_id):
+            return {"success": True, "data": {"video_id": video_id, "status": "processing", "message": "Already processing"}}, 200
+        result = process_video_async(video_url, user_id)
+        return {"success": True, "data": result}, 200
+    except Exception as e:
+        logger.error(f"✗ Failed to start preprocess: {e}", exc_info=True)
+        return {"success": False, "message": str(e)}, 500
+
+
+def clear_video_cache(payload):
+    """
+    Clear cache for a specific video.
+
+    Removes all cached data for a video:
+    - FAISS embedding index from disk
+    - Video cache document from MongoDB
+    - Generated content (summary, quiz, key_points)
+    - Query cache entries
+    - Embedding metadata
+
+    Use Cases:
+    - User wants to reprocess video (fix corrupted cache)
+    - Freeing disk space (FAISS indices can be 5-20MB)
+    - Updating video (if original was updated)
+    - Privacy: Remove cached transcript
+
+    Data Cleared:
+    ✓ files from ./data/faiss_indexes/{video_id}/
+    ✓ video_cache documents
+    ✓ generated_content documents
+    ✓ query_cache documents
+    ✓ embedding_metadata documents
+
+    Impact:
+    - Next query for this video: Full processing (~20-30s)
+    - User queries affected: All subsequent queries start from scratch
+    - Disk freed: ~5-20MB per video
+    - No impact: Other users, other videos
+
+    Payload Format:
+    {
+        "video_url": "https://youtube.com/watch?v=..."
+    }
+
+    Returns:
+        Tuple of (response_dict, status_code):
+        
+        Success (200):
+        {
+            "success": True,
+            "message": "Cache cleared for video abc123xyz"
+        }
+
+    Authentication:
+        Required: user_id from session
+
+    Error Cases:
+        401: No session/user found
+        400: Missing video_url
+        404: Video cache doesn't exist
+        500: Deletion failure (e.g., permission error)
+
+    Example Request:
+    POST /cache/clear
+    Content-Type: application/json
+    
+    {
+        "video_url": "https://youtube.com/watch?v=dQw4w9WgXcQ"
+    }
+
+    Example Response:
+    {
+        "success": true,
+        "message": "Cache cleared for video dQw4w9WgXcQ"
+    }
+    """
+    user_id = session.get("user_id")
+    if not user_id:
+        logger.warning(f"Unauthorized cache clear request (no user_id)")
+        return {"success": False, "message": "Unauthorized"}, 401
+
+    video_url = (payload.get("video_url") or "").strip()
+    if not video_url:
+        logger.warning(f"Missing video_url in cache clear request")
+        return {"success": False, "message": "Video URL is required"}, 400
+
+    logger.info(f"Cache clear request | user_id={user_id} | url_len={len(video_url)}")
+
+    try:
+        service = get_cache_service()
+        video_id = service.get_video_id(video_url)
+        
+        logger.debug(f"Invalidating cache for {video_id}")
+        service.invalidate_cache(video_id)
+        
+        logger.info(f"✓ Cache invalidated | video_id={video_id}")
+        return {
+            "success": True,
+            "message": f"Cache cleared for video {video_id}",
+        }, 200
+    except Exception as e:
+        logger.error(f"✗ Failed to clear cache: {e}", exc_info=True)
+        return {
+            "success": False,
+            "message": str(e),
+        }, 500

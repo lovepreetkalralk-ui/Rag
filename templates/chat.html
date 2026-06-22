@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Chat | AI YouTube Learning Assistant{% endblock %}
+
+{% block content %}
+<section class="dashboard-head">
+  <span class="eyebrow">RAG Chat Workspace</span>
+  <h2>Ask questions, generate quizzes, and extract insight cards from any YouTube video.</h2>
+  <p>Each response is formatted to look like a polished AI product, with visible retrieval steps and source references.</p>
+</section>
+
+<section class="chat-layout">
+  <aside class="chat-panel glass">
+    <span class="section-kicker">Workflow</span>
+    <h3>Ask About a Video</h3>
+    <p>Paste a YouTube URL to unlock transcript chat, summaries, quiz cards, and timestamp references.</p>
+
+    <label for="videoUrl">YouTube Video URL</label>
+    <input id="videoUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." />
+
+    <div id="videoPreview" class="video-preview-card hidden"></div>
+
+    <label for="question">Your Query</label>
+    <textarea id="question" rows="4" placeholder="What is this video about?"></textarea>
+
+    <div id="suggestedPrompts" class="suggested-prompts">
+      <button class="suggested-chip" type="button" data-prompt="Summarize this video">Summarize this video</button>
+      <button class="suggested-chip" type="button" data-prompt="Generate MCQs">Generate MCQs</button>
+      <button class="suggested-chip" type="button" data-prompt="Extract key insights">Extract key insights</button>
+      <button class="suggested-chip" type="button" data-prompt="Important timestamps">Important timestamps</button>
+    </div>
+
+    <div class="button-stack">
+      <button id="askBtn" class="btn primary">Ask</button>
+      <button id="preprocessBtn" class="btn tertiary">Preprocess (warm cache)</button>
+      <button id="summaryBtn" class="btn secondary">Summarize Video</button>
+      <button id="keyPointsBtn" class="btn secondary">Extract Key Points</button>
+      <button id="quizBtn" class="btn secondary">Generate Quiz</button>
+      <button id="timestampsBtn" class="btn secondary">Important Timestamps</button>
+    </div>
+
+    <div id="loading" class="loading hidden">
+      <span class="spinner"></span>
+      <p>Processing with the RAG pipeline...</p>
+    </div>
+
+    <div id="pipelineSteps" class="rag-stepper hidden"></div>
+
+    <button id="downloadPdfBtn" class="btn ghost">Download Chat as PDF</button>
+  </aside>
+
+  <section id="chatWindow" class="chat-window glass" data-user-name="{{ user_name }}">
+    <div class="message bot">
+      <div class="message-head">
+        <div class="message-left">
+          <div class="message-avatar bot">AI</div>
+          <span class="message-role bot">Assistant</span>
+        </div>
+        <span class="message-time">Ready</span>
+      </div>
+      <p>Hi {{ user_name }}, paste a YouTube URL and choose a mode to get started.</p>
+      <div class="empty-state" style="margin-top:16px;">Analyze a YouTube video to get started.</div>
+    </div>
+  </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/chat-ui.js') }}"></script>
+{% endblock %}

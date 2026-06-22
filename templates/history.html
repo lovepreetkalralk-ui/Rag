@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}History | AI YouTube Learning Assistant{% endblock %}
+
+{% block content %}
+<section class="history-head">
+  <span class="eyebrow">Conversation Archive</span>
+  <h2>Chat History</h2>
+  <p>All your previous questions, answers, and source-linked outputs are stored in modern cards.</p>
+</section>
+
+<section class="history-toolbar">
+  <button class="pill-btn" type="button" data-filter="all">All</button>
+  <button class="pill-btn" type="button" data-filter="ask">Questions</button>
+  <button class="pill-btn" type="button" data-filter="summarize">Summaries</button>
+  <button class="pill-btn" type="button" data-filter="quiz">Quizzes</button>
+</section>
+
+<section id="historyContainer" class="history-list">
+  <div class="glass empty-state">No chat history yet. Analyze a YouTube video to get started.</div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/history-ui.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile | AI YouTube Learning Assistant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+</head>
+<body>
+    <div class="profile-container">
+        <!-- Sidebar Navigation -->
+        <aside class="profile-sidebar">
+            <nav class="profile-nav">
+                <h3 class="nav-title">Account</h3>
+                <a href="#profile" class="nav-link active" data-section="profile">
+                    <span class="icon">👤</span> Profile
+                </a>
+                <a href="#settings" class="nav-link" data-section="settings">
+                    <span class="icon">⚙️</span> Settings
+                </a>
+                <a href="#security" class="nav-link" data-section="security">
+                    <span class="icon">🔒</span> Security
+                </a>
+                <hr class="nav-divider">
+                <a href="/dashboard" class="nav-link">
+                    <span class="icon">📊</span> Dashboard
+                </a>
+                <a href="#" class="nav-link logout" data-logout>
+                    <span class="icon">🚪</span> Logout
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="profile-main">
+            <!-- Profile Header -->
+            <div class="profile-header">
+                <h1>My Profile</h1>
+                <button id="editProfileBtn" class="btn btn-primary">
+                    <span class="btn-icon">✏️</span> Edit Profile
+                </button>
+            </div>
+
+            <!-- Profile Card -->
+            <section id="profile" class="profile-section active">
+                <div class="profile-card">
+                    <!-- Profile Picture Section -->
+                    <div class="profile-picture-section">
+                        <div class="profile-picture-container">
+                            <img id="profileImage" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2319d2c2'/%3E%3Cstop offset='100%25' stop-color='%233fa7ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' rx='32' fill='url(%23g)'/%3E%3Ccircle cx='100' cy='82' r='34' fill='rgba(7,17,28,0.88)'/%3E%3Cpath d='M42 170c8-28 30-42 58-42s50 14 58 42' fill='rgba(7,17,28,0.88)'/%3E%3C/svg%3E" alt="Profile Picture" class="profile-picture">
+                            <div class="profile-picture-overlay">
+                                <span class="camera-icon">📷</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" id="changePhotoBtn" style="margin-top: 12px;">
+                            Change Photo
+                        </button>
+                    </div>
+
+                    <!-- Profile Info Section -->
+                    <div class="profile-info-section">
+                        <!-- Name -->
+                        <div class="info-group">
+                            <label class="info-label">Full Name</label>
+                            <p id="displayName" class="info-value">{{ user_name }}</p>
+                        </div>
+
+                        <!-- Email -->
+                        <div class="info-group">
+                            <label class="info-label">Email Address</label>
+                            <p id="displayEmail" class="info-value">{{ email }}</p>
+                        </div>
+
+                        <!-- Joined Date -->
+                        <div class="info-group">
+                            <label class="info-label">Joined</label>
+                            <p id="displayJoined" class="info-value">
+                                <span class="joined-date">{{ joined_date }}</span>
+                                <span class="days-badge" id="daysBadge">Fresh Start</span>
+                            </p>
+                        </div>
+
+                        <!-- Member Stats -->
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="stat-number" id="totalChats">0</div>
+                                <div class="stat-label">Chats</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-number" id="videosProcessed">0</div>
+                                <div class="stat-label">Videos</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-number" id="streakDays">0</div>
+                                <div class="stat-label">Streak</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="activity-card">
+                    <div class="card-header">
+                        <h2>Recent Activity</h2>
+                        <a href="/history-page" class="link-text">View all →</a>
+                    </div>
+                    <div id="recentActivityList" class="activity-list">
+                        <div class="activity-empty">No recent activity</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings Section -->
+            <section id="settings" class="profile-section">
+                <div class="settings-card">
+                    <h2>Notification Settings</h2>
+                    
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Email Notifications</label>
+                            <p class="setting-description">Receive email updates about your activity</p>
+                        </div>
+                        <input type="checkbox" class="toggle-switch" checked>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Processing Updates</label>
+                            <p class="setting-description">Get notified when videos finish processing</p>
+                        </div>
+                        <input type="checkbox" class="toggle-switch" checked>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Marketing Emails</label>
+                            <p class="setting-description">Receive tips and feature announcements</p>
+                        </div>
+                        <input type="checkbox" class="toggle-switch">
+                    </div>
+                </div>
+
+                <div class="settings-card">
+                    <h2>Privacy</h2>
+                    
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Public Profile</label>
+                            <p class="setting-description">Make your profile visible to other users</p>
+                        </div>
+                        <input type="checkbox" class="toggle-switch">
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Share Activity</label>
+                            <p class="setting-description">Allow others to see your recent chats</p>
+                        </div>
+                        <input type="checkbox" class="toggle-switch">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Security Section -->
+            <section id="security" class="profile-section">
+                <div class="security-card">
+                    <h2>Password</h2>
+                    <button class="btn btn-secondary" data-action="change-password">
+                        Change Password
+                    </button>
+                    <p class="info-hint">Last changed 3 months ago</p>
+                </div>
+
+                <div class="security-card">
+                    <h2>Sessions</h2>
+                    <button class="btn btn-secondary" data-action="view-sessions" style="margin-bottom: 16px;">
+                        View All Sessions
+                    </button>
+                    <div class="session-item">
+                        <div>
+                            <p class="session-name">Current Session</p>
+                            <p class="session-meta">Windows • Chrome • Last active now</p>
+                        </div>
+                        <span class="badge badge-active">Active</span>
+                    </div>
+                </div>
+
+                <div class="security-card">
+                    <h2>Delete Account</h2>
+                    <p class="info-hint warning">Once deleted, your account and all associated data cannot be recovered.</p>
+                    <button class="btn btn-danger" data-action="delete-account">
+                        Delete Account
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Edit Profile Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edit Profile</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <form id="editForm" class="modal-form">
+                <div class="form-group">
+                    <label for="editName">Full Name</label>
+                    <input 
+                        type="text" 
+                        id="editName" 
+                        name="name"
+                        class="form-control" 
+                        placeholder="Enter your full name"
+                        value="{{ user_name }}"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="editEmail">Email Address</label>
+                    <input 
+                        type="email" 
+                        id="editEmail" 
+                        name="email"
+                        class="form-control" 
+                        placeholder="Enter your email"
+                        value="{{ email }}"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="editBio">Bio (Optional)</label>
+                    <textarea 
+                        id="editBio" 
+                        name="bio"
+                        class="form-control" 
+                        placeholder="Tell us about yourself"
+                        rows="4"
+                    ></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="cancelEditBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div id="passwordModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Change Password</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <form id="passwordForm" class="modal-form">
+                <div class="form-group">
+                    <label for="currentPassword">Current Password</label>
+                    <input 
+                        type="password" 
+                        id="currentPassword" 
+                        name="current-password"
+                        class="form-control" 
+                        placeholder="Enter current password"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="newPassword">New Password</label>
+                    <input 
+                        type="password" 
+                        id="newPassword" 
+                        name="new-password"
+                        class="form-control" 
+                        placeholder="Enter new password"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm Password</label>
+                    <input 
+                        type="password" 
+                        id="confirmPassword" 
+                        name="confirm-password"
+                        class="form-control" 
+                        placeholder="Confirm new password"
+                        required
+                    >
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="cancelPasswordBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+</body>
+</html>

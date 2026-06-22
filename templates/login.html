@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Login | AI YouTube Learning Assistant{% endblock %}
+
+{% block content %}
+<section class="auth-shell auth-shell-split">
+  <div class="auth-marketing glass">
+    <span class="eyebrow">AI-Powered YouTube Learning Assistant</span>
+    <h1 class="hero-title">Turn long-form videos into search, summaries, quizzes, and answers.</h1>
+    <p class="hero-copy">Sign in to access a polished RAG workspace with transcript chat, quiz generation, key insights, and timestamp-aware answers.</p>
+    <div class="hero-points">
+      <div>Summaries, MCQs, key points, and timestamps</div>
+      <div>Authentication, history, and profile management</div>
+      <div>Modern SaaS-style analytics and clean exports</div>
+    </div>
+    <a class="btn primary hero-cta" href="/">Back to landing</a>
+  </div>
+
+  <div class="auth-card glass">
+    <h2>Welcome back</h2>
+    <p>Sign in or create an account to continue.</p>
+
+    <div class="tab-row">
+      <button class="tab active" data-tab="login">Login</button>
+      <button class="tab" data-tab="signup">Signup</button>
+    </div>
+
+    <form id="loginForm" class="form active">
+      <label>Email</label>
+      <input type="email" name="email" placeholder="you@example.com" required />
+      <label>Password</label>
+      <input type="password" name="password" placeholder="Enter password" required />
+      <button type="submit" class="btn primary">Login</button>
+    </form>
+
+    <form id="signupForm" class="form">
+      <label>Name</label>
+      <input type="text" name="name" placeholder="Your full name" required />
+      <label>Email</label>
+      <input type="email" name="email" placeholder="you@example.com" required />
+      <label>Password</label>
+      <input type="password" name="password" placeholder="At least 6 characters" required minlength="6" />
+      <button type="submit" class="btn primary">Create Account</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% endblock %}

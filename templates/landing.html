@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}AI-Powered YouTube Learning Assistant{% endblock %}
+
+{% block content %}
+<section class="landing-shell">
+  <div class="landing-hero glass">
+    <div class="landing-copy">
+      <span class="eyebrow">Modern GenAI SaaS</span>
+      <h1 class="hero-title">AI-Powered YouTube Learning Assistant</h1>
+      <p class="hero-copy">Summarize videos, generate quizzes, extract insights, and chat with YouTube content using Retrieval-Augmented Generation.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="/login">Get Started</a>
+        <a class="btn secondary" href="#demo-preview">View Demo</a>
+      </div>
+      <div class="hero-points hero-points-inline">
+        <div>Transcript chat with timestamps</div>
+        <div>Quiz cards and key insight summaries</div>
+        <div>Professional history, dashboard, and exports</div>
+      </div>
+    </div>
+    <div class="landing-preview">
+      <div class="preview-card floating-card">
+        <span class="preview-badge">Live Preview</span>
+        <h3>RAG workflow visibility</h3>
+        <p>Processing stages, source references, and polished responses designed for portfolio screenshots.</p>
+        <div class="preview-mini-grid">
+          <div><strong>Quizzes</strong><span>MCQ cards</span></div>
+          <div><strong>Insights</strong><span>Bullet highlights</span></div>
+          <div><strong>Summaries</strong><span>Structured sections</span></div>
+          <div><strong>History</strong><span>Modern cards</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="feature-grid">
+    <article class="feature-card glass">
+      <h3>Summaries</h3>
+      <p>Readable sections with overview, topics, and takeaways.</p>
+    </article>
+    <article class="feature-card glass">
+      <h3>Quiz Generation</h3>
+      <p>Structured question cards with answer highlighting.</p>
+    </article>
+    <article class="feature-card glass">
+      <h3>Insights</h3>
+      <p>Key points and timestamps presented as premium cards.</p>
+    </article>
+    <article class="feature-card glass">
+      <h3>History & Dashboard</h3>
+      <p>Analytics, activity, and profile views that feel production-ready.</p>
+    </article>
+  </section>
+
+  <section id="demo-preview" class="demo-section glass">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">How it works</span>
+        <h2>From URL to learning assistant in four steps</h2>
+      </div>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card"><span>01</span><h3>Paste a YouTube link</h3><p>Preview metadata loads instantly.</p></div>
+      <div class="step-card"><span>02</span><h3>Ask a question or choose a mode</h3><p>Summary, quiz, insights, or timestamps.</p></div>
+      <div class="step-card"><span>03</span><h3>RAG retrieves context</h3><p>The app surfaces relevant transcript chunks.</p></div>
+      <div class="step-card"><span>04</span><h3>Receive polished output</h3><p>Structured response cards ready for portfolio screenshots.</p></div>
+    </div>
+  </section>
+
+  <section class="tech-section glass">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Tech Stack</span>
+        <h2>Built with a practical production stack</h2>
+      </div>
+    </div>
+    <div class="chip-row">
+      <span class="chip">Flask</span>
+      <span class="chip">LangChain</span>
+      <span class="chip">MongoDB</span>
+      <span class="chip">ChromaDB / FAISS</span>
+      <span class="chip">Ollama / Groq</span>
+      <span class="chip">HTML / CSS / JS</span>
+    </div>
+  </section>
+</section>
+{% endblock %}

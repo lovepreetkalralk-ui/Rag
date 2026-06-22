@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard | AI YouTube Learning Assistant{% endblock %}
+
+{% block content %}
+<section class="dashboard-head">
+  <span class="eyebrow">Analytics</span>
+  <h2>Hello, {{ user_name }}</h2>
+  <p>Production-style overview of your learning assistant activity and content usage.</p>
+</section>
+
+<section class="analytics-grid">
+  <article class="stat-card glass">
+    <span class="metric-label">Queries Asked</span>
+    <p id="totalQueries" class="metric-value">0</p>
+    <div class="metric-badge">All-time activity</div>
+  </article>
+  <article class="stat-card glass">
+    <span class="metric-label">Videos Processed</span>
+    <p id="videosProcessed" class="metric-value">0</p>
+    <div class="metric-badge">Unique transcripts indexed</div>
+  </article>
+  <article class="stat-card glass">
+    <span class="metric-label">Quizzes Generated</span>
+    <p id="quizzesGenerated" class="metric-value">0</p>
+    <div class="metric-badge">MCQ flows</div>
+  </article>
+  <article class="stat-card glass">
+    <span class="metric-label">Avg. Response Time</span>
+    <p id="avgResponseTime" class="metric-value">--</p>
+    <div class="metric-badge">Estimated RAG latency</div>
+  </article>
+  <article class="stat-card glass">
+    <span class="metric-label">Most Used Feature</span>
+    <p id="mostUsedFeature" class="metric-value">--</p>
+    <div class="metric-badge">Mode with highest usage</div>
+  </article>
+</section>
+
+<section class="glass info-block">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Product Snapshot</span>
+      <h3>Designed to read like a real AI startup dashboard</h3>
+    </div>
+  </div>
+  <p>This workspace combines transcript retrieval, chat history, quiz generation, summaries, and profile management into one polished product surface.</p>
+</section>
+
+<section class="glass info-block recent-activity-block">
+  <div class="section-head">
+    <h3>Recent Activity</h3>
+    <span class="small-muted">Latest user interactions</span>
+  </div>
+  <div id="recentActivityList" class="activity-list">
+    <div class="activity-skeleton"></div>
+    <div class="activity-skeleton"></div>
+    <div class="activity-skeleton"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard-ui.js') }}"></script>
+{% endblock %}
