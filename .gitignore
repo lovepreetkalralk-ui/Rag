@@ -49,3 +49,5 @@ node_modules/
 dist/
 build/
 *.egg-info/
+*.bak
+*.backup
